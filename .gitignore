@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secret keys
+keys/*
+!keys/.gitkeep
+
+# Exchange files
+exchange/*
+!exchange/.gitkeep
+
+# Environment and secrets
+.env
+.streamlit/secrets.toml
+
+# Editor and system
+.vscode/
+.DS_Store
+*.log
