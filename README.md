@@ -69,7 +69,7 @@ secure-data-exchange/
 Clone repositori:
 
 ```bash
-git clone URL_REPOSITORY
+git clone https://github.com/BagusDananjaya1922/secure-data-exchange.git
 cd secure-data-exchange
 ```
 
