@@ -324,6 +324,35 @@ button[data-baseweb="tab"][aria-selected="true"]{ color:var(--text); }
 @keyframes hvspin{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce){ .hv .ring-d{ animation:none; } }
 
+/* ---------- Transparansi dan demonstrasi ---------- */
+.crypto-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.crypto-card{ border:1px solid var(--line); border-radius:18px; background:var(--surface); padding:1.1rem; }
+.crypto-card.ok{ border-color:var(--green-line); }
+.crypto-card.info{ border-color:var(--violet-line); }
+.crypto-card.warn{ border-color:var(--amber-line); }
+.crypto-card-head{ display:flex; justify-content:space-between; align-items:center; gap:.8rem; margin-bottom:.8rem; }
+.crypto-card h3{ margin:0; font-size:1rem; }
+.crypto-card p{ color:var(--muted); font-size:.88rem; }
+.code-block{ max-height:250px; overflow:auto; }
+.compare-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.compare-panel{ border:1px solid var(--line); border-radius:18px; background:var(--surface); padding:1.1rem; min-width:0; }
+.compare-panel.before{ border-color:var(--green-line); }
+.compare-panel.after{ border-color:var(--violet-line); }
+.compare-title{ font:600 .78rem var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-bottom:.7rem; }
+.copy-wrap{ display:flex; justify-content:flex-end; margin:.35rem 0; }
+.copy-button{ min-height:38px !important; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface-2); color:var(--text); padding:.35rem .85rem; cursor:pointer; }
+.copy-button:hover{ border-color:var(--green); color:var(--green); }
+.glossary{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+.glossary-row{ display:grid; grid-template-columns:minmax(120px,.7fr) 1.5fr; gap:1rem; padding:.9rem 1.1rem; border-bottom:1px solid var(--line); border-right:1px solid var(--line); background:var(--surface); }
+.glossary-row:nth-child(even){ border-right:0; }
+.glossary-row code{ color:var(--green); background:transparent; }
+.glossary-row span{ color:var(--soft); }
+.demo-step{ display:grid; grid-template-columns:48px minmax(0,1fr); gap:.9rem; padding:1rem 0; border-bottom:1px solid var(--line); }
+.demo-step:last-child{ border-bottom:0; }
+.demo-number{ width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:var(--green-soft); border:1px solid var(--green-line); color:var(--green); font:600 .84rem var(--mono); }
+.demo-step h3{ margin:.1rem 0 .25rem; font-size:1.05rem; }
+.demo-step p{ margin:0; color:var(--muted); }
+
 /* ---------- Responsif ---------- */
 .st-key-hero-actions [data-testid="stHorizontalBlock"]{ flex-wrap:wrap; gap:.7rem; }
 .st-key-hero-actions [data-testid="stColumn"]{ flex:1 1 190px; min-width:190px; }
@@ -348,6 +377,8 @@ button[data-baseweb="tab"][aria-selected="true"]{ color:var(--text); }
   .st-key-hero{ padding:1.5rem 1.2rem; }
   .kv{ grid-template-columns:minmax(0,1fr); }
   .tally{ grid-template-columns:minmax(0,1fr); } .tally > div{ border-right:0; border-bottom:1px solid var(--line); }
+  .crypto-grid,.compare-grid,.glossary{ grid-template-columns:minmax(0,1fr); }
+  .glossary-row{ grid-template-columns:minmax(110px,.7fr) 1.5fr; border-right:0; }
 }
 """
 

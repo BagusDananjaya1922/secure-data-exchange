@@ -70,6 +70,7 @@ _ICONS = {
     "user": '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     "hash": '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
     "info": '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    "menu_book": '<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a3 3 0 0 0-3 2 3 3 0 0 0-3-2H5a2 2 0 0 1-2-2z"/>',
 }
 
 
@@ -350,9 +351,9 @@ def hero_copy() -> None:
         f"""
         <div class="hero-copy">
           {eyebrow("shield-check", "Simulasi keamanan informasi")}
-          <h1 class="hero-title"><span class="hero-l1">Data presensi mahasiswa,</span>
-            <span class="hero-l2">terkirim <span class="hl">aman.</span></span></h1>
-          <p class="hero-p">Alice mengirim rekapitulasi presensi kepada Bob. Datanya dienkripsi, <span class="nw">di-hash</span>, dan ditandatangani sehingga setiap manipulasi dapat terdeteksi.</p>
+          <h1 class="hero-title"><span class="hero-l1">Secure Data Exchange</span>
+            <span class="hero-l2">Presensi <span class="hl">aman.</span></span></h1>
+          <p class="hero-p">Simulasi pengiriman data presensi mahasiswa dengan perlindungan enkripsi, integritas, dan tanda tangan digital.</p>
         </div>
         """
     )
@@ -417,9 +418,66 @@ def tally(total: int, passed: int, failed: int) -> None:
     render(
         f"""
         <div class="tally">
-          <div><b>{total}<span style="font-size:1rem;color:var(--muted)"> / 2</span></b><span>Pengujian dijalankan</span></div>
+          <div><b>{total}</b><span>Pengujian dijalankan</span></div>
           <div class="good"><b>{passed}</b><span>Lulus</span></div>
           <div class="bad"><b>{failed}</b><span>Gagal atau error</span></div>
         </div>
         """
     )
+
+
+def copy_button(label: str, value: str, key: str) -> None:
+    """Tombol salin berbasis Clipboard API dengan nilai yang sudah di-escape."""
+    escaped = esc(value).replace("\\", "\\\\").replace("'", "\\'")
+    render(
+        f"""
+        <div class="copy-wrap">
+          <button class="copy-button" type="button" id="{esc(key)}"
+            onclick="navigator.clipboard.writeText('{escaped}')">
+            {esc(label)}
+          </button>
+        </div>
+        """
+    )
+
+
+def crypto_card(title: str, algorithm: str, value: str, explanation: str, tone: str = "info") -> None:
+    render(
+        f"""
+        <div class="crypto-card {tone}">
+          <div class="crypto-card-head">
+            <h3>{esc(title)}</h3>{badge(algorithm, "ok" if tone == "ok" else "info")}
+          </div>
+          <p>{esc(explanation)}</p>
+        </div>
+        """
+    )
+    st.code(value, language="text", wrap_lines=True)
+
+
+def plaintext_ciphertext_comparison(attendance_json: str, ciphertext: str) -> None:
+    render(
+        f"""
+        <div class="compare-grid">
+          <div class="compare-panel before">
+            <div class="compare-title">SEBELUM — Plaintext</div>
+          </div>
+          <div class="compare-panel after">
+            <div class="compare-title">SESUDAH — Ciphertext</div>
+          </div>
+        </div>
+        """
+    )
+    before, after = st.columns(2, gap="medium")
+    with before:
+        st.code(attendance_json, language="json", wrap_lines=True)
+    with after:
+        st.code(ciphertext, language="text", wrap_lines=True)
+
+
+def glossary(rows: Iterable[tuple[str, str]]) -> None:
+    items = "".join(
+        f'<div class="glossary-row"><code>{esc(term)}</code><span>{esc(description)}</span></div>'
+        for term, description in rows
+    )
+    render(f'<div class="glossary">{items}</div>')
