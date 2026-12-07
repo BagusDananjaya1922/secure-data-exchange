@@ -38,12 +38,14 @@ PAGE_DASHBOARD = "Dashboard"
 PAGE_ALICE = "Pengiriman Alice"
 PAGE_BOB = "Penerimaan Bob"
 PAGE_TESTS = "Pengujian Keamanan"
+PAGE_METHODS = "Metode & Penjelasan"
 
 NAV_ITEMS = [
     ("dashboard", PAGE_DASHBOARD, ":material/grid_view:"),
     ("alice", PAGE_ALICE, ":material/send:"),
     ("bob", PAGE_BOB, ":material/move_to_inbox:"),
     ("tests", PAGE_TESTS, ":material/security:"),
+    ("methods", "Metode & Penjelasan", ":material/menu_book:"),
 ]
 
 st.session_state.setdefault("page", PAGE_DASHBOARD)
@@ -109,12 +111,13 @@ def run_data_tampering_test() -> dict:
     package = st.session_state.exchange_package
     try:
         payload = decrypt_data(package["package"])
-
-        payload["attendance_data"]["status"] = (
+        original_status = payload["attendance_data"]["status"]
+        changed_status = (
             "Alpha"
-            if payload["attendance_data"]["status"] != "Alpha"
+            if original_status != "Alpha"
             else "Hadir"
         )
+        payload["attendance_data"]["status"] = changed_status
 
         payload["sha256"] = generate_sha256(payload["attendance_data"])
 
@@ -134,6 +137,11 @@ def run_data_tampering_test() -> dict:
             if rejected
             else "Pengujian tidak sesuai harapan: data yang dimanipulasi tidak ditolak."
         ),
+        "changes": [
+            ("Status asli", original_status),
+            ("Status diubah", changed_status),
+            ("Hash baru", payload["sha256"]),
+        ],
         "facts": [
             ("Status", result["status"], "err" if rejected else "ok"),
             ("SHA-256", "Valid" if result["hash_valid"] else "Tidak valid", "ok" if result["hash_valid"] else "err"),
@@ -189,6 +197,7 @@ def run_manual_data_tampering_test() -> None:
             "changes": [
                 ("Status awal", original_status),
                 ("Status setelah manipulasi", new_status),
+                ("Hash baru", payload["sha256"]),
             ],
             "facts": [
                 (
@@ -227,8 +236,8 @@ def run_ciphertext_tampering_test() -> dict:
         ciphertext = damaged_package["package"]["ciphertext"]
 
         replacement = "A" if ciphertext[0] != "A" else "B"
-
-        damaged_package["package"]["ciphertext"] = replacement + ciphertext[1:]
+        damaged_ciphertext = replacement + ciphertext[1:]
+        damaged_package["package"]["ciphertext"] = damaged_ciphertext
 
         receive_attendance(damaged_package)
 
@@ -238,6 +247,10 @@ def run_ciphertext_tampering_test() -> dict:
             "title": "LULUS",
             "text": "Paket ditolak oleh autentikasi AES-GCM.",
             "detail": str(error),
+            "changes": [
+                ("Ciphertext sebelum", ciphertext),
+                ("Ciphertext sesudah", damaged_ciphertext),
+            ],
         }
     except Exception as error:
         return {"verdict": "error", "title": "Terjadi kesalahan", "text": str(error)}
@@ -249,7 +262,37 @@ def run_ciphertext_tampering_test() -> dict:
     }
 
 
+def run_normal_test() -> dict:
+    """Memastikan paket normal masih lolos seluruh pemeriksaan."""
+    package = st.session_state.exchange_package
+    try:
+        result = receive_attendance(package)
+    except Exception as error:
+        return {"verdict": "error", "title": "Pengujian gagal dijalankan", "text": str(error)}
+
+    passed = (
+        result["status"] == "DITERIMA"
+        and result["hash_valid"]
+        and result["signature_valid"]
+    )
+    return {
+        "verdict": "pass" if passed else "fail",
+        "title": "LULUS" if passed else "Tidak sesuai harapan",
+        "text": (
+            "Dekripsi berhasil, SHA-256 valid, RSA-PSS valid, dan data diterima."
+            if passed
+            else "Paket normal tidak lolos seluruh pemeriksaan keamanan."
+        ),
+        "facts": [
+            ("Dekripsi AES-GCM", "Berhasil", "ok"),
+            ("SHA-256", "Valid" if result["hash_valid"] else "Tidak valid", "ok" if result["hash_valid"] else "err"),
+            ("RSA-PSS", "Valid" if result["signature_valid"] else "Tidak valid", "ok" if result["signature_valid"] else "err"),
+        ],
+    }
+
+
 TESTS = {
+    "normal": run_normal_test,
     "data": run_data_tampering_test,
     "cipher": run_ciphertext_tampering_test,
 }
@@ -306,6 +349,17 @@ def render_dashboard() -> None:
         with right:
             c.hero_visual()
 
+    c.section("00", "Apa fungsi aplikasi?", "Memahami perjalanan data, bukan sekadar melihat hasil.")
+    c.render(
+        c.kv([
+            ("Alice", "Pihak pengirim yang memasukkan data presensi."),
+            ("Bob", "Pihak penerima yang mendekripsi dan memverifikasi paket."),
+            ("AES-256-GCM", "Melindungi kerahasiaan isi dan mengautentikasi ciphertext."),
+            ("SHA-256", "Membuat sidik jari digital untuk membantu mendeteksi perubahan."),
+            ("RSA-PSS", "Memverifikasi tanda tangan digital Alice dengan public key."),
+        ])
+    )
+
     c.section("01", "Algoritma yang digunakan", "Tiga lapisan perlindungan dengan peran yang berbeda.")
     c.spec_strip()
 
@@ -333,7 +387,7 @@ def render_dashboard() -> None:
             c.render(c.status_rows([
                 ("Paket dari Alice", "Tersedia" if package else "Belum ada", "ok" if package else "idle"),
                 ("Verifikasi Bob", verdict, verdict_tone),
-                ("Pengujian keamanan", f"{len(tests)} dari 2 dijalankan", "ok" if len(tests) == 2 else "idle"),
+                ("Pengujian keamanan", f"{len(tests)} dari 3 dijalankan", "ok" if len(tests) == 3 else "idle"),
             ]))
             c.render('<p class="card-note">Status ini hanya berlaku selama sesi browser berjalan.</p>')
 
@@ -429,6 +483,18 @@ def render_alice() -> None:
             c.render(c.pipeline_steps(has_package))
             c.render('<p class="card-note">Ketiga langkah dijalankan berurutan oleh layanan pertukaran data. Antarmuka ini tidak mengubah prosesnya.</p>')
 
+        c.render('<div style="height:.3rem"></div>')
+        c.render(c.card_title("Data Asli (Plaintext)"))
+        c.render('<p class="card-note">Plaintext adalah data dalam bentuk asli yang masih dapat dibaca manusia.</p>')
+        plaintext_preview = {
+            "nim": nim.strip() if nim else "",
+            "nama": nama.strip() if nama else "",
+            "mata_kuliah": mata_kuliah.strip() if mata_kuliah else "",
+            "tanggal": tanggal.isoformat(),
+            "status": status,
+        }
+        st.code(json.dumps(plaintext_preview, indent=4, ensure_ascii=False), language="json", wrap_lines=True)
+
     package = st.session_state.exchange_package
     if not package:
         return
@@ -440,6 +506,46 @@ def render_alice() -> None:
         indent=4,
         ensure_ascii=False,
     )
+
+    c.section("", "Hasil aktual proses pengamanan")
+    try:
+        payload = decrypt_data(package["package"])
+        attendance = payload["attendance_data"]
+        received_hash = payload["sha256"]
+        signature = payload["signature"]
+        encrypted = package["package"]
+    except Exception as error:
+        c.banner("err", "Tidak dapat membaca hasil paket", str(error))
+        return
+
+    plaintext_json = json.dumps(attendance, indent=4, ensure_ascii=False)
+
+    sha_col, rsa_col, aes_col = st.columns(3, gap="medium")
+    with sha_col:
+        with st.container(key="card-hash-result"):
+            c.render(c.card_title("1. SHA-256 — Sidik Jari Digital", c.badge("Dihasilkan", "ok")))
+            c.copy_button("Salin Hash", received_hash, "copy_hash")
+            st.code(received_hash, language="text", wrap_lines=True)
+            c.render('<p class="card-note">Nilai hash digunakan untuk membantu mendeteksi perubahan data.</p>')
+    with rsa_col:
+        with st.container(key="card-signature-result"):
+            c.render(c.card_title("2. RSA-PSS — Tanda Tangan", c.badge("Berhasil", "ok")))
+            c.render('<p class="card-note">Private key Alice digunakan untuk membuat tanda tangan. Private key tidak ditampilkan.</p>')
+            with st.expander("Lihat signature lengkap"):
+                c.copy_button("Salin Signature", signature, "copy_signature")
+                st.code(signature, language="text", wrap_lines=True)
+    with aes_col:
+        with st.container(key="card-aes-result"):
+            c.render(c.card_title("3. AES-256-GCM — Enkripsi", c.badge("Terenkripsi", "info")))
+            c.render(c.kv([
+                ("Nonce", encrypted["nonce"]),
+                ("Ciphertext", f"{len(encrypted['ciphertext'])} karakter"),
+            ], one_column=True, mono_keys=("Nonce",)))
+            c.copy_button("Salin Ciphertext", encrypted["ciphertext"], "copy_ciphertext")
+            c.render('<p class="card-note">Authentication tag merupakan bagian dari ciphertext pada implementasi AESGCM ini.</p>')
+
+    c.section("", "Sebelum dan sesudah enkripsi")
+    c.plaintext_ciphertext_comparison(plaintext_json, encrypted["ciphertext"])
 
     with st.container(key="card-package"):
         head, action = st.columns([2.2, 1], vertical_alignment="center")
@@ -519,9 +625,18 @@ def render_bob() -> None:
                 on_click=verify_package,
                 **c.STRETCH,
             )
+            with st.expander("Preview JSON terenkripsi"):
+                st.code(json.dumps(package, indent=4, ensure_ascii=False), language="json", wrap_lines=True)
 
     result = st.session_state.receive_result
     error_text = st.session_state.receive_error
+    payload_preview = None
+    decryption_ok = False
+    try:
+        payload_preview = decrypt_data(package["package"])
+        decryption_ok = True
+    except Exception:
+        payload_preview = None
 
     with right:
         if error_text:
@@ -537,11 +652,41 @@ def render_bob() -> None:
                 c.banner("err", "DATA DITOLAK", result["message"], icon_name="shield-x", big=True)
 
             c.render('<div style="height:.2rem"></div>')
+            aes_ok = decryption_ok
+            hash_valid = bool(result["hash_valid"])
+            signature_valid = bool(result["signature_valid"])
+            received_hash = payload_preview.get("sha256", "-") if payload_preview else "-"
+            bob_hash = (
+                generate_sha256(payload_preview["attendance_data"])
+                if payload_preview
+                else "-"
+            )
+            signature_preview = payload_preview.get("signature", "-") if payload_preview else "-"
+
+            aes_card, hash_card, rsa_card = st.columns(3, gap="small")
+            with aes_card:
+                c.render(c.card_title("Dekripsi AES", c.badge("Berhasil" if aes_ok else "Gagal", "ok" if aes_ok else "err")))
+                c.render('<p class="card-note">AES key membuka paket. GCM memeriksa tag autentikasi.</p>')
+            with hash_card:
+                c.render(c.card_title("SHA-256", c.badge("Valid" if hash_valid else "Tidak valid", "ok" if hash_valid else "err")))
+                c.render('<p class="card-note">Bob membandingkan sidik jari data yang dihitung dengan hash dari Alice.</p>')
+                with st.expander("Bandingkan hash"):
+                    c.render(c.kv([
+                        ("Bob menghitung", bob_hash),
+                        ("Alice mengirim", received_hash),
+                    ], one_column=True, mono_keys=("Bob menghitung", "Alice mengirim")))
+            with rsa_card:
+                c.render(c.card_title("RSA-PSS", c.badge("Valid" if signature_valid else "Tidak valid", "ok" if signature_valid else "err")))
+                c.render('<p class="card-note">Public key Alice digunakan untuk memeriksa tanda tangan terhadap data.</p>')
+                with st.expander("Signature yang diperiksa"):
+                    st.code(signature_preview, language="text", wrap_lines=True)
+
             c.check_list([
                 (
                     "Dekripsi AES-256-GCM",
-                    True,
-                    "Ciphertext berhasil dibuka dan tag autentikasi cocok.",
+                    aes_ok,
+                    "Ciphertext berhasil dibuka dan tag autentikasi cocok."
+                    if aes_ok else "Dekripsi gagal karena autentikasi GCM tidak cocok.",
                 ),
                 (
                     "Hash SHA-256",
@@ -654,12 +799,31 @@ def render_tests() -> None:
         icon=":material/play_arrow:", on_click=run_all_security_tests,
     )
 
-    col_data, col_cipher = st.columns(2, gap="medium")
+    col_normal, col_data, col_cipher = st.columns(3, gap="medium")
+
+    with col_normal:
+        with st.container(key="card-test-normal"):
+            c.render(
+                '<div class="tnum">SKENARIO 01</div>'
+                '<div class="tcard-h">Pengiriman normal</div>'
+                '<p class="tcard-p">Alice mengirim paket tanpa manipulasi. Bob menjalankan seluruh pemeriksaan.</p>'
+            )
+            c.render(c.kv(
+                [("Harapan", "DITERIMA"), ("Yang diperiksa", "AES, SHA-256, RSA-PSS")],
+                one_column=True,
+            ))
+            c.render('<div style="height:.3rem"></div>')
+            st.button(
+                "Uji Pengiriman Normal", key="btn_test_normal", type="primary",
+                on_click=run_security_test, args=("normal",), **c.STRETCH,
+            )
+            if "normal" in tests:
+                _render_test_result(tests["normal"])
 
     with col_data:
         with st.container(key="card-test-data"):
             c.render(
-                '<div class="tnum">PENGUJIAN 01</div>'
+                '<div class="tnum">SKENARIO 02</div>'
                 '<div class="tcard-h">Manipulasi data presensi</div>'
                 '<p class="tcard-p">Data presensi akan diubah, hash dihitung ulang, '
                 "tetapi tanda tangan RSA lama tetap digunakan.</p>"
@@ -713,7 +877,7 @@ def render_tests() -> None:
     with col_cipher:
         with st.container(key="card-test-cipher"):
             c.render(
-                '<div class="tnum">PENGUJIAN 02</div>'
+                '<div class="tnum">SKENARIO 03</div>'
                 '<div class="tcard-h">Manipulasi ciphertext</div>'
                 '<p class="tcard-p">Ciphertext akan diubah tanpa membuat ulang '
                 "tag autentikasi AES-GCM.</p>"
@@ -737,6 +901,70 @@ def render_tests() -> None:
 
 
 # =========================================================
+# METODE & PENJELASAN
+# =========================================================
+
+
+def render_methods() -> None:
+    c.page_header(
+        "menu_book", "Belajar kriptografi", "Metode", "& Penjelasan",
+        "Istilah dan fungsi setiap algoritma dijelaskan dengan bahasa sederhana.",
+    )
+
+    c.section("", "Kamus istilah")
+    c.glossary([
+        ("Plaintext", "Data asli yang masih dapat dibaca manusia."),
+        ("Ciphertext", "Data yang sudah dienkripsi dan tidak lagi terbaca seperti semula."),
+        ("Encryption", "Proses mengamankan isi data."),
+        ("Decryption", "Proses membuka kembali data terenkripsi."),
+        ("Hash", "Sidik jari digital hasil perhitungan terhadap data."),
+        ("Digital Signature", "Tanda tangan digital untuk verifikasi keaslian data."),
+        ("Nonce", "Nilai unik acak yang digunakan dalam proses enkripsi."),
+        ("Private Key", "Kunci rahasia untuk membuat tanda tangan RSA."),
+        ("Public Key", "Kunci untuk memverifikasi tanda tangan RSA."),
+    ])
+
+    c.section("01", "Perbedaan fungsi algoritma")
+    col_aes, col_sha, col_rsa = st.columns(3, gap="medium")
+    with col_aes:
+        with st.container(key="method-aes"):
+            c.render(c.card_title("AES-256-GCM", c.badge("Kerahasiaan", "info")))
+            c.render('<p class="card-note">Mengubah plaintext menjadi ciphertext. GCM juga mengautentikasi ciphertext agar perubahan dapat ditolak.</p>')
+    with col_sha:
+        with st.container(key="method-sha"):
+            c.render(c.card_title("SHA-256", c.badge("Integritas", "ok")))
+            c.render('<p class="card-note">Menghasilkan hash tetap sepanjang 256 bit. Bob membandingkan hash baru dengan hash yang diterima.</p>')
+    with col_rsa:
+        with st.container(key="method-rsa"):
+            c.render(c.card_title("RSA-PSS", c.badge("Keaslian", "warn")))
+            c.render('<p class="card-note">Public key memverifikasi tanda tangan data. Ini bukan bukti identitas pihak luar; kepercayaan pada public key tetap diperlukan.</p>')
+
+    c.section("02", "Mode demonstrasi")
+    c.render('<p class="card-note">Mode berikut mengikuti proses backend yang benar-benar dijalankan. Tidak ada status atau data hasil palsu.</p>')
+
+    package = st.session_state.exchange_package
+    receive_result = st.session_state.receive_result
+    active = 6 if receive_result else (5 if package else 1)
+
+    steps = [
+        ("Alice mengisi data", "Pengguna memasukkan NIM, nama, mata kuliah, tanggal, dan status."),
+        ("Sistem membuat SHA-256", "Hash dihitung dari data presensi."),
+        ("Sistem membuat tanda tangan", "Private key Alice menandatangani data dengan RSA-PSS."),
+        ("Payload dienkripsi", "Data, hash, dan signature digabung lalu dienkripsi dengan AES-256-GCM."),
+        ("Bob mendekripsi dan memverifikasi", "Bob membuka paket, memeriksa hash, lalu memverifikasi tanda tangan."),
+        ("Hasil penerimaan ditampilkan", "Paket diterima hanya jika seluruh pemeriksaan berhasil."),
+    ]
+
+    for index, (title, text) in enumerate(steps, start=1):
+        tone = "ok" if index <= active else "mute"
+        c.render(
+            f'<div class="demo-step"><div class="demo-number">{index}</div>'
+            f'<div><h3>{c.esc(title)}</h3><p>{c.esc(text)}</p>'
+            f'<div style="height:.45rem"></div>{c.badge("Sudah dijalankan" if index <= active else "Belum dijalankan", tone)}</div></div>'
+        )
+
+
+# =========================================================
 # ROUTING
 # =========================================================
 
@@ -745,6 +973,7 @@ PAGES = {
     PAGE_ALICE: render_alice,
     PAGE_BOB: render_bob,
     PAGE_TESTS: render_tests,
+    PAGE_METHODS: render_methods,
 }
 
 PAGES[st.session_state.page]()
